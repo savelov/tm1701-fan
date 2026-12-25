@@ -58,18 +58,10 @@ be signed with a key enrolled on your machine.
 
 ## GNOME top bar indicator
 
-`gnome-extension/` holds an optional extension that shows power and fan speed in
-the top bar, for example `24 W · 4100 RPM`, with the other readings in its menu.
-On the charger the watts are what the laptop draws from it, on battery what the
-battery supplies.
-
-```
-mkdir -p ~/.local/share/gnome-shell/extensions
-cp -r gnome-extension/tm1701-power@savelov ~/.local/share/gnome-shell/extensions/
-```
-
-Log out and back in, then run `gnome-extensions enable tm1701-power@savelov`.
-Tested on GNOME 51, on battery and on the charger.
+[laptop-power-indicator](https://github.com/savelov/laptop-power-indicator) shows
+power and fan speed in the top bar, for example `24 W · 4100 RPM`, with the other
+readings in its menu. The earlier extension for this laptop only,
+`tm1701-power@savelov`, is in this repository at commit `96ab88c`.
 
 ## How it works
 
