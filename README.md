@@ -41,8 +41,7 @@ The table is what the firmware asks for. In a game on battery the level rose fro
 The GPU still ran at full speed at that point, so it seems to ignore the
 requests under Linux. On the charger only level 0 has been seen.
 
-The boost limit was 44 W on the charger and 15 W during that test. It can read
-0 W for about a second when the charger is unplugged.
+The boost limit was 44 W on the charger and 15 W during that test.
 
 ## Install
 
