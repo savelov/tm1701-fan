@@ -25,3 +25,4 @@ dkms install "$N/$V"        # later kernels are built automatically
 modprobe $M
 sleep 1
 sensors 'tm1701_fan-*'
+echo "Throttle level: $(cat /sys/devices/platform/$M/hwmon/hwmon*/throttle_level) (0 = no limit)"
