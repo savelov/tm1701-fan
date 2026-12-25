@@ -1,0 +1,7 @@
+{
+  "uuid": "tm1701-power@savelov",
+  "name": "TM1701 power and fans",
+  "description": "Shows laptop power and fan speed in the top bar. Fans and charger power need the tm1701_fan driver.",
+  "shell-version": ["51"],
+  "url": "https://github.com/savelov/tm1701-fan"
+}
