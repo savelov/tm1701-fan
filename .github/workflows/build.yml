@@ -1,0 +1,110 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"    # weekly, to catch new kernel releases
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Ask kernel.org for the current mainline, stable and supported longterm
+  # releases (6.6 and newer), so the list never needs updating by hand.
+  releases:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - id: list
+        run: |
+          curl -fsSL --retry 5 https://www.kernel.org/releases.json -o releases.json
+          matrix=$(jq -c '[.releases[]
+            | select(.moniker == "mainline" or .moniker == "stable" or .moniker == "longterm")
+            | select(.iseol == false and .source != null)
+            | select((.version | [scan("[0-9]+") | tonumber] | .[0:2]) >= [6, 6])
+            | {moniker, version, source}] | unique_by(.version)' releases.json)
+          echo "$matrix" | jq .
+          [ "$(echo "$matrix" | jq length)" -gt 0 ]
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  # Compile against the kernel.org sources. The kernel itself is not built, so
+  # symbols cannot be resolved here; the distro job checks those.
+  kernel-org:
+    needs: releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        kernel: ${{ fromJSON(needs.releases.outputs.matrix) }}
+    name: ${{ matrix.kernel.moniker }} ${{ matrix.kernel.version }}
+    env:
+      SOURCE: ${{ matrix.kernel.source }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy build-essential bc bison flex libelf-dev libssl-dev
+      - name: Prepare the kernel tree
+        run: |
+          mkdir "$RUNNER_TEMP/linux"
+          curl -fsSL --retry 5 "$SOURCE" -o "$RUNNER_TEMP/${SOURCE##*/}"
+          tar -xaf "$RUNNER_TEMP/${SOURCE##*/}" -C "$RUNNER_TEMP/linux" --strip-components=1
+          cd "$RUNNER_TEMP/linux"
+          make -s defconfig
+          grep -x CONFIG_HWMON=y .config
+          make -s -j"$(nproc)" modules_prepare
+      - name: Build the module
+        run: |
+          make -C "$RUNNER_TEMP/linux" M="$PWD" KCFLAGS=-Werror KBUILD_MODPOST_WARN=1 modules
+          modinfo ./tm1701_fan.ko
+
+  # Compile against packaged kernels, which also checks that every symbol the
+  # driver uses is exported to modules.
+  distro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: archlinux:base
+            install: pacman -Syu --noconfirm --needed base-devel linux-headers
+          - image: fedora:rawhide
+            install: dnf -y install make gcc kmod elfutils-libelf-devel kernel-devel
+          - image: ubuntu:26.10
+            install: apt-get update -q && apt-get install -qy build-essential kmod dkms linux-headers-generic
+          - image: ubuntu:devel
+            install: apt-get update -q && apt-get install -qy build-essential kmod dkms linux-headers-generic
+    name: ${{ matrix.image }}
+    container: ${{ matrix.image }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install kernel headers
+        run: ${{ matrix.install }}
+      - name: Build the module
+        run: |
+          kdir=$(ls -d /usr/src/kernels/* /usr/lib/modules/*/build 2>/dev/null | sort -V | tail -n 1)
+          echo "Building against $kdir"
+          make -C "$kdir" M="$PWD" KCFLAGS=-Werror modules
+          modinfo ./tm1701_fan.ko
+      - name: Build the DKMS package
+        if: startsWith(matrix.image, 'ubuntu')
+        run: |
+          kver=$(ls /lib/modules | sort -V | tail -n 1)
+          install -d /usr/src/tm1701-fan-1.0
+          install -m644 tm1701_fan.c Makefile dkms.conf /usr/src/tm1701-fan-1.0/
+          dkms add tm1701-fan/1.0
+          dkms build tm1701-fan/1.0 -k "$kver"
+          dkms status tm1701-fan/1.0 | tee status
+          grep -q built status

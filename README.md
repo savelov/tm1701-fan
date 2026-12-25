@@ -1,5 +1,7 @@
 # tm1701-fan
 
+[![build](https://github.com/savelov/tm1701-fan/actions/workflows/build.yml/badge.svg)](https://github.com/savelov/tm1701-fan/actions/workflows/build.yml)
+
 Linux fan speed sensor for the **Xiaomi Mi Notebook Pro 15.6 (TM1701)**.
 
 The laptop does not report its fan speeds to Linux. This small read-only hwmon
@@ -50,6 +52,10 @@ The driver never writes to the controller and cannot control the fans.
 One TM1701, BIOS XMAKB5R0P0603, Ubuntu 26.10, kernel 7.3.0-23. It loads only
 when the DMI data says `Timi` / `TM1701`. Another BIOS version could use a
 different address: check `WNBD` in your DSDT.
+
+CI compiles it every week against the current mainline, stable and longterm
+kernels (6.6 and newer) and against Arch, Fedora Rawhide and Ubuntu. That checks
+that it builds, not that it reads the fans correctly.
 
 ## Tools
 
