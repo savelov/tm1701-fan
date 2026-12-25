@@ -69,7 +69,7 @@ cp -r gnome-extension/tm1701-power@savelov ~/.local/share/gnome-shell/extensions
 ```
 
 Log out and back in, then run `gnome-extensions enable tm1701-power@savelov`.
-Tested on GNOME 51, on battery only.
+Tested on GNOME 51, on battery and on the charger.
 
 ## How it works
 
