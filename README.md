@@ -14,6 +14,11 @@ Fan A:       3752 RPM
 Fan B:       3766 RPM
 ```
 
+Version 1.1 also reports the current drawn from the charger, and the power this
+means for a 20 V supply. The controller does not report the voltage, so the watts
+are wrong with a charger running at another voltage. Neither value has been
+checked against a power meter. Both are 0 on battery.
+
 ## Install
 
 Needs `dkms`, `lm-sensors` and the headers for your kernel.
@@ -37,7 +42,8 @@ memory at `0xFE800100` (region `WNBD`).
 |---|---|---|
 | `0x02`-`0x03` | Fan A, RPM, little endian | inferred |
 | `0x24`-`0x25` | Fan B, RPM, little endian | inferred |
-| `0x3b` | Fan level (1-3 seen; not used by the driver) | inferred |
+| `0x9a`-`0x9b` | Charger current, mA, little endian, 0 on battery | inferred |
+| `0x3b` | Fan level (0-4 seen, 0 is off; not used by the driver) | inferred |
 | `0x47` | Temperature, °C (not used by the driver) | DSDT (`EC9C`) |
 
 The fan offsets are not documented by Xiaomi. They were found by recording the
@@ -49,7 +55,7 @@ The driver never writes to the controller and cannot control the fans.
 
 ## Tested on
 
-One TM1701, BIOS XMAKB5R0P0603, Ubuntu 26.10, kernel 7.3.0-23. It loads only
+Version 1.1 on one TM1701, BIOS XMAKB5R0P0603, Ubuntu 26.10, kernel 7.3.0-23. It loads only
 when the DMI data says `Timi` / `TM1701`. Another BIOS version could use a
 different address: check `WNBD` in your DSDT.
 

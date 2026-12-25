@@ -102,9 +102,9 @@ jobs:
         if: startsWith(matrix.image, 'ubuntu')
         run: |
           kver=$(ls /lib/modules | sort -V | tail -n 1)
-          install -d /usr/src/tm1701-fan-1.0
-          install -m644 tm1701_fan.c Makefile dkms.conf /usr/src/tm1701-fan-1.0/
-          dkms add tm1701-fan/1.0
-          dkms build tm1701-fan/1.0 -k "$kver"
-          dkms status tm1701-fan/1.0 | tee status
+          install -d /usr/src/tm1701-fan-1.1
+          install -m644 tm1701_fan.c Makefile dkms.conf /usr/src/tm1701-fan-1.1/
+          dkms add tm1701-fan/1.1
+          dkms build tm1701-fan/1.1 -k "$kver"
+          dkms status tm1701-fan/1.1 | tee status
           grep -q built status

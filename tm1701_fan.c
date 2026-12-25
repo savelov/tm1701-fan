@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Read-only fan speed sensor for the Xiaomi Mi Notebook Pro 15.6 (TM1701).
+ * Read-only fan speed and charger input sensor for the Xiaomi Mi Notebook Pro 15.6 (TM1701).
  *
  * The embedded controller exposes 256 bytes of state in memory at 0xFE800100
- * (ACPI DSDT region \_SB.PCI0.LPCB.WNBD). The fan offsets are undocumented;
- * they were found by comparing the window at idle and under CPU load.
+ * (ACPI DSDT region \_SB.PCI0.LPCB.WNBD). The offsets are undocumented;
+ * they were found by comparing the window at idle and under CPU load, on
+ * battery and on the charger.
+ *
+ * The controller reports the charger current only. Power is calculated for a
+ * 20 V supply, which is what 45 W and larger USB-C chargers normally provide.
  * This driver never writes to the controller.
  */
 #include <linux/dmi.h>
@@ -21,10 +25,13 @@
 static const u8 fan_reg[] = { 0x02, 0x24 };	/* RPM, little endian */
 static const char * const fan_label[] = { "Fan A", "Fan B" };
 
+#define AC_CURR_REG	0x9a	/* mA, little endian, 0 on battery */
+#define AC_VOLTS	20	/* assumed, see above */
+
 static void __iomem *ec;
 static struct platform_device *pdev;
 
-static int ec_read_rpm(u8 reg, long *val)
+static int ec_read_word(u8 reg, long *val)
 {
 	u8 hi, lo, again;
 	int tries = 5;
@@ -54,18 +61,39 @@ static umode_t fan_is_visible(const void *data, enum hwmon_sensor_types type,
 static int fan_read(struct device *dev, enum hwmon_sensor_types type,
 		    u32 attr, int channel, long *val)
 {
-	if (type != hwmon_fan || attr != hwmon_fan_input)
+	int ret;
+
+	switch (type) {
+	case hwmon_fan:
+		return ec_read_word(fan_reg[channel], val);
+	case hwmon_curr:
+		return ec_read_word(AC_CURR_REG, val);
+	case hwmon_power:
+		ret = ec_read_word(AC_CURR_REG, val);
+		if (!ret)
+			*val *= AC_VOLTS * 1000;	/* mA to uW */
+		return ret;
+	default:
 		return -EOPNOTSUPP;
-	return ec_read_rpm(fan_reg[channel], val);
+	}
 }
 
 static int fan_read_string(struct device *dev, enum hwmon_sensor_types type,
 			   u32 attr, int channel, const char **str)
 {
-	if (type != hwmon_fan || attr != hwmon_fan_label)
+	switch (type) {
+	case hwmon_fan:
+		*str = fan_label[channel];
+		return 0;
+	case hwmon_curr:
+		*str = "AC input";
+		return 0;
+	case hwmon_power:
+		*str = "AC input (at 20 V)";
+		return 0;
+	default:
 		return -EOPNOTSUPP;
-	*str = fan_label[channel];
-	return 0;
+	}
 }
 
 static const struct hwmon_ops fan_ops = {
@@ -78,6 +106,8 @@ static const struct hwmon_channel_info * const fan_info[] = {
 	HWMON_CHANNEL_INFO(fan,
 			   HWMON_F_INPUT | HWMON_F_LABEL,
 			   HWMON_F_INPUT | HWMON_F_LABEL),
+	HWMON_CHANNEL_INFO(curr, HWMON_C_INPUT | HWMON_C_LABEL),
+	HWMON_CHANNEL_INFO(power, HWMON_P_INPUT | HWMON_P_LABEL),
 	NULL
 };
 
@@ -141,5 +171,5 @@ static void __exit tm1701_fan_exit(void)
 module_init(tm1701_fan_init);
 module_exit(tm1701_fan_exit);
 
-MODULE_DESCRIPTION("Xiaomi TM1701 fan speed sensor (read-only)");
+MODULE_DESCRIPTION("Xiaomi TM1701 fan speed and charger input sensor (read-only)");
 MODULE_LICENSE("GPL");
